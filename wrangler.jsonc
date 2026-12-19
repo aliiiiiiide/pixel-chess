@@ -6,20 +6,14 @@
   "assets": {
     "directory": "./main/public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/webhook/*"]
+    "run_worker_first": ["/api/*", "/webhook/*", "/setup"]
   },
   "durable_objects": {
     "bindings": [
-      {
-        "name": "ROOMS",
-        "class_name": "ChessRoom"
-      }
+      { "name": "ROOMS", "class_name": "ChessRoom" }
     ]
   },
   "migrations": [
-    {
-      "tag": "v1",
-      "new_sqlite_classes": ["ChessRoom"]
-    }
+    { "tag": "v1", "new_sqlite_classes": ["ChessRoom"] }
   ]
 }
