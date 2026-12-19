@@ -18,6 +18,21 @@ export class ChessRoom {
  }
 }
 export default {async fetch(req,env,ctx){let u=new URL(req.url),p=u.pathname;
+ if (p === '/setup') {
+  if (req.method === 'GET') {
+   return new Response(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>اتصال بات</title><body style="font-family:tahoma;padding:25px"><h2>اتصال بات شطرنج ♟️</h2><p>رمز WEBHOOK_SECRET را وارد کن:</p><form method="post"><input type="password" name="secret" required autocomplete="off" style="padding:10px;width:90%"><br><br><button type="submit" style="padding:10px">وصل کردن بات</button></form></body></html>`, {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+  }
+  if (req.method === 'POST') {
+   const form=await req.formData();
+   const secret=String(form.get('secret')||'');
+   if (!env.WEBHOOK_SECRET || secret!==env.WEBHOOK_SECRET) return new Response('رمز اشتباه است.',{status:403,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
+   if (!env.BALE_BOT_TOKEN) return new Response('توکن بات در Cloudflare تنظیم نشده است.',{status:500,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
+   const response=await fetch(`https://tapi.bale.ai/bot${env.BALE_BOT_TOKEN}/setWebhook`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.origin+'/webhook/'+secret})});
+   const result=await response.json();
+   return new Response(result.ok?'✅ بات با موفقیت وصل شد! حالا در بله /start بزن.':'❌ اتصال ناموفق بود. تنظیمات بات را بررسی کن.',{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
+  }
+  return new Response('روش نامعتبر است.',{status:405});
+ }
  if(p.startsWith('/webhook/')){if(req.method!=='POST'||!env.WEBHOOK_SECRET||p!=='/webhook/'+env.WEBHOOK_SECRET)return new Response('Not found',{status:404});if(!env.BALE_BOT_TOKEN)return new Response('Not configured',{status:503});let update=await req.json().catch(()=>({}));let msg=update.message;if(msg?.chat?.id&&/^\/start(?:@\w+)?(?:\s|$)/.test(msg.text||'')){let body={chat_id:msg.chat.id,text:'سلام! 👋\nبه پیکسل چِس خوش اومدی ♟️✨\n\nآماده‌ای مهره‌هاتو بچینی و حریفت رو کیش‌ومات کنی؟ با ربات تمرین کن یا دوستاتو به یک مسابقه آنلاین دعوت کن!\n\nبرای شروع روی دکمه زیر بزن 👇',reply_markup:{inline_keyboard:[[{text:'🎮 ورود به مینی‌اپ شطرنج',web_app:{url:u.origin+'/'} }]]}};let response=await fetch(`https://tapi.bale.ai/bot${env.BALE_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok)return new Response('Delivery failed',{status:502});let data=await response.json();if(!data.ok)return new Response('Delivery failed',{status:502})}return new Response('ok')}
  if(p.startsWith('/api/')){let a=p.split('/').filter(Boolean);let action=a[1],rid;if(action==='create'){if(req.method!=='POST')return err('روش نامعتبر',405);rid=random();}else if(action==='join'){let data=await req.clone().json().catch(()=>({}));rid=data.room;}else rid=a[2];if(!/^[a-f0-9]{48}$/.test(rid||''))return err('بازی نامعتبر است.',400);if(!['create','join','state','move'].includes(action))return err('مسیر نامعتبر',404);let stub=env.ROOMS.get(env.ROOMS.idFromName(rid));let response=await stub.fetch(new Request('https://room/'+action,req));if((action==='create'||action==='join')&&response.ok){let body=await response.json();return json({room:rid,...body})}return response}
  return env.ASSETS.fetch(req)
